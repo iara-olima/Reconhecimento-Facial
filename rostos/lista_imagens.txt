@@ -34,3 +34,4 @@ rostos/natan_20260929_152443_440463.bmp
 rostos/natan_20260929_152511_967409.bmp
 rostos/Rafael_Borba_20260929_151754_952059.bmp
 rostos/Rafael_Borba_20260929_151811_357284.bmp
+rostos/iara_20261201_104415.bmp

@@ -1,11 +1,18 @@
 /*
 ============================================================
-kmeans.c  -  GERA OS CENTRÓIDES POR PESSOA A PARTIR DE assinaturas.csv
+kmeans_n.c  -  (OPCIONAL) CENTRÓIDES POR PESSOA A PARTIR DE assinaturas_n.csv
 ============================================================
 Entrada : assinaturas.csv  (gerado pelo lbph.c, separador ",")
 Saída   : centroides.csv   (separador ";", como o reconhecimento_n.c lê)
 
-Mudanças em relação à versão anterior:
+ATENÇÃO: no leave-one-out feito neste projeto, comparar com a FOTO MAIS PRÓXIMA
+(o que o reconhecimento_n e a câmera fazem) foi bem melhor que comparar com a
+média/centróide (ex.: 173/180 contra 167/180 sob luz simulada, e EER 5,6%
+contra 8,3%). Este programa é mantido só para experimentos. Formato de saída:
+rotulo;foto;bins... (foto = 0), o mesmo que o reconhecimento_n lê com --csv.
+
+Mudanças desta versão:
+  0. Usa lbph_comum.h; lê a coluna extra "foto" do novo assinaturas_n.csv.
   1. Dimensões atualizadas para o novo descritor do lbph.c:
      30 células x 59 bins = 1770 (antes 25 x 256 = 6400).
   2. K-means de verdade por pessoa (antes era só a média, ou seja, k = 1).
@@ -26,14 +33,10 @@ Compilar:  gcc kmeans.c -o kmeans -lm
 ============================================================
 */
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <math.h>
-
-#define NUM_BLOCOS 30
-#define BINS_LBP 59
-#define TAMANHO_VETOR (NUM_BLOCOS * BINS_LBP)   // 1770
+/* Dimensões e parâmetros vêm de lbph_comum.h (iguais ao lbph_n e ao reconhecimento_n) */
+#define LBPH_SEM_LEITORES
+#include "lbph_comum.h"
+#define TAMANHO_VETOR TAMANHO_VETOR_LBPH
 
 #define MAX_PESSOAS 200
 #define MAX_ITER 100
@@ -57,12 +60,12 @@ static double dist2(const double *a, const double *b) {
 
 /* ---------- Normalização L1 por célula (soma de cada célula = 1) ---------- */
 static void normalizar_por_bloco(double *v) {
-    for (int b = 0; b < NUM_BLOCOS; b++) {
-        double *c = v + b * BINS_LBP;
+    for (int b = 0; b < NUM_HIST; b++) {          /* cada histograma de 59 bins soma 1 */
+        double *c = v + (size_t)b * BINS_UNIF;
         double soma = 0.0;
-        for (int i = 0; i < BINS_LBP; i++) soma += c[i];
+        for (int i = 0; i < BINS_UNIF; i++) soma += c[i];
         if (soma > 0.0)
-            for (int i = 0; i < BINS_LBP; i++) c[i] /= soma;
+            for (int i = 0; i < BINS_UNIF; i++) c[i] /= soma;
     }
 }
 
@@ -172,6 +175,7 @@ int main(void) {
         char rotulo[256];
         snprintf(rotulo, sizeof(rotulo), "%s", tok);
 
+        strtok(NULL, SEP_ENTRADA);                      /* pula a coluna "foto" */
         double *v = malloc(TAMANHO_VETOR * sizeof(double));
         int lidos = 0;
         while (lidos < TAMANHO_VETOR && (tok = strtok(NULL, SEP_ENTRADA)) != NULL)
@@ -223,7 +227,7 @@ int main(void) {
     FILE *saida = fopen("centroides_n.csv", "w");
     if (!saida) { printf("Erro ao criar 'centroides_n.csv'.\n"); return 1; }
 
-    fprintf(saida, "rotulo");
+    fprintf(saida, "rotulo" SEP_SAIDA "foto");
     for (int i = 0; i < TAMANHO_VETOR; i++) fprintf(saida, SEP_SAIDA "bin%d", i);
     fprintf(saida, "\n");
 
@@ -250,8 +254,8 @@ int main(void) {
             if (tamanhos[c] == 0) continue;                // centro sem amostras: descarta
             double *v = centros + (size_t)c * TAMANHO_VETOR;
             normalizar_por_bloco(v);
-            fprintf(saida, "%s", rotulos[p]);
-            for (int j = 0; j < TAMANHO_VETOR; j++) fprintf(saida, SEP_SAIDA "%.6f", v[j]);
+            fprintf(saida, "%s" SEP_SAIDA "0", rotulos[p]);
+            for (int j = 0; j < TAMANHO_VETOR; j++) fprintf(saida, SEP_SAIDA "%.5g", v[j]);
             fprintf(saida, "\n");
             total_centroides++;
         }
